@@ -143,17 +143,17 @@ def getIntermediateheterFusionDataset(cls):
                 # process lidar
                 lidar_np = selected_cav_base['lidar_np']
 
-                # modified in 2025-01-08
-                if not self.train:
-                    # augment lidar for inference
-                    try: 
-                        lidar_np = lidar_np[:15000]
-                        self.lidar_fail_flag = True
-                    except:
-                        pass
+                # # modified in 2025-01-08
+                # if not self.train:
+                #     # augment lidar for inference
+                #     try: 
+                #         lidar_np = lidar_np[:15000]
+                #         self.lidar_fail_flag = True
+                #     except:
+                #         pass
 
-                if not self.lidar_fail_flag:
-                    print("No modality failing")
+                # if not self.lidar_fail_flag:
+                #     print("No modality failing")
 
                 lidar_np = shuffle_points(lidar_np)
                 # remove points that hit itself

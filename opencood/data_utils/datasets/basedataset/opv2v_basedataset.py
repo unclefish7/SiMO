@@ -149,7 +149,6 @@ class OPV2VBaseDataset(Dataset):
                                                 timestamp)
                     depth_files = self.find_camera_files(cav_path, 
                                                 timestamp, sensor="depth")
-                    depth_files = [depth_file.replace("OPV2V", "OPV2V_Hetero") for depth_file in depth_files]
 
                     self.scenario_database[i][cav_id][timestamp]['yaml'] = \
                         yaml_file
@@ -256,8 +255,11 @@ class OPV2VBaseDataset(Dataset):
                     data[cav_id]['camera_data'] = \
                         load_camera_data(cav_content[timestamp_key]['cameras'])
                 if self.load_depth_file:
+                    depth_files = self.resolve_depth_files_with_fallback(
+                        cav_content[timestamp_key]['depths']
+                    )
                     data[cav_id]['depth_data'] = \
-                        load_camera_data(cav_content[timestamp_key]['depths']) 
+                        load_camera_data(depth_files)
 
             # load lidar file
             if self.load_lidar_file or self.visualize:
@@ -375,6 +377,22 @@ class OPV2VBaseDataset(Dataset):
         camera3_file = os.path.join(cav_path,
                                     timestamp + f'_{sensor}3.png')
         return [camera0_file, camera1_file, camera2_file, camera3_file]
+
+    @staticmethod
+    def resolve_depth_files_with_fallback(depth_files):
+        """
+        Prefer depth files in current dataset root. If missing, fallback to
+        OPV2V_Hetero path for compatibility.
+        """
+        resolved_files = []
+        for depth_file in depth_files:
+            if os.path.exists(depth_file):
+                resolved_files.append(depth_file)
+                continue
+
+            resolved_files.append(depth_file.replace("OPV2V", "OPV2V_Hetero"))
+
+        return resolved_files
 
 
     def augment(self, lidar_np, object_bbx_center, object_bbx_mask):
