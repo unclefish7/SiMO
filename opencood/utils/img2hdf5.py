@@ -78,15 +78,23 @@ def load_depth_files(cav_path, timestamp, name):
         The list containing all camera png file paths.
     """
     camera0_file = os.path.join(cav_path,
-                                timestamp + f'_{name}0.png').replace("OPV2V", "OPV2V_Hetero")
+                                timestamp + f'_{name}0.png')
     camera1_file = os.path.join(cav_path,
-                                timestamp + f'_{name}1.png').replace("OPV2V", "OPV2V_Hetero")
+                                timestamp + f'_{name}1.png')
     camera2_file = os.path.join(cav_path,
-                                timestamp + f'_{name}2.png').replace("OPV2V", "OPV2V_Hetero")
+                                timestamp + f'_{name}2.png')
     camera3_file = os.path.join(cav_path,
-                                timestamp + f'_{name}3.png').replace("OPV2V", "OPV2V_Hetero")
+                                timestamp + f'_{name}3.png')
 
-    return [camera0_file, camera1_file, camera2_file, camera3_file]
+    depth_files = [camera0_file, camera1_file, camera2_file, camera3_file]
+    resolved_files = []
+    for depth_file in depth_files:
+        if os.path.exists(depth_file):
+            resolved_files.append(depth_file)
+            continue
+        resolved_files.append(depth_file.replace("OPV2V", "OPV2V_Hetero"))
+
+    return resolved_files
 
 def parallel_transform(scenario_folders):
     print("subprocess...")
