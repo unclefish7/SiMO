@@ -674,4 +674,4 @@ def draw_points_boxes_plt(pc_range, points=None, boxes_pred=None, boxes_gt=None,
     plt.savefig(save_path)
     if return_ax:
         return ax
-    plt.close()
+    plt.close() 
