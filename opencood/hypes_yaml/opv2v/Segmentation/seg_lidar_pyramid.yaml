@@ -1,0 +1,139 @@
+name: simo_opv2v_seg_lidar_pyramid
+root_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/train"
+validate_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/validate"
+test_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/test"
+
+yaml_parser: "load_general_params"
+
+train_params:
+  batch_size: &batch_size 1
+  epoches: &epoches 50
+  eval_freq: 1
+  save_freq: 2
+  max_cav: &max_cav 4
+
+comm_range: 70
+input_source: ['lidar']
+label_type: 'lidar'
+cav_lidar_range: &cav_lidar [-51.2, -51.2, -2, 51.2, 51.2, 2]
+
+add_data_extension: ['bev_dynamic.png', 'bev_static.png', 'bev_lane.png', 'bev_visibility.png', 'bev_visibility_corp.png']
+
+heter:
+  assignment_path: "opencood/logs/heter_modality_assign/airco2.json"
+  ego_modality: &ego_modality "m1"
+  mapping_dict:
+    m1: m1
+    m2: m1
+    m3: m1
+    m4: m1
+  modality_setting:
+    m1:
+      sensor_type: &sensor_type_m1 'lidar'
+      core_method: &core_method_m1 "point_pillar"
+
+      preprocess:
+        core_method: 'SpVoxelPreprocessor'
+        args:
+          voxel_size: &voxel_size [0.4, 0.4, 4]
+          max_points_per_voxel: 32
+          max_voxel_train: 32000
+          max_voxel_test: 70000
+        cav_lidar_range: *cav_lidar
+
+fusion:
+  core_method: 'intermediateheter'
+  dataset: 'opv2v'
+  args:
+    proj_first: false
+    grid_conf: None
+    data_aug_conf: None
+
+preprocess:
+  core_method: 'SpVoxelPreprocessor'
+  args:
+    voxel_size: [0.4, 0.4, 4]
+    max_points_per_voxel: 1
+    max_voxel_train: 1
+    max_voxel_test: 1
+  cav_lidar_range: *cav_lidar
+
+postprocess:
+  core_method: 'CameraBevPostprocessor'
+  gt_range: *cav_lidar
+  anchor_args:
+    cav_lidar_range: *cav_lidar
+  order: 'hwl'
+  max_num: 100
+  nms_thresh: 0.15
+
+model:
+  core_method: heter_pyramid_collab
+  args:
+    lidar_range: *cav_lidar
+    supervise_single: false
+    m1:
+      core_method: *core_method_m1
+      sensor_type: *sensor_type_m1
+
+      encoder_args:
+        voxel_size: *voxel_size
+        lidar_range: *cav_lidar
+        pillar_vfe:
+          use_norm: true
+          with_distance: false
+          use_absolute_xyz: true
+          num_filters: [64]
+        point_pillar_scatter:
+          num_features: 64
+
+      backbone_args:
+        layer_nums: [3]
+        layer_strides: [2]
+        num_filters: [64]
+
+      aligner_args:
+        core_method: identity
+
+    fusion_backbone:
+      resnext: true
+      layer_nums: [3, 5, 8]
+      layer_strides: [1, 2, 2]
+      num_filters: [64, 128, 256]
+      upsample_strides: [1, 2, 4]
+      num_upsample_filter: [128, 128, 128]
+
+    shrink_header:
+      kernal_size: [3]
+      stride: [1]
+      padding: [1]
+      dim: [256]
+      input_dim: 384
+
+    head_method: 'seg_head'
+    target: &target both
+    seg_head_dim: 256
+    output_class_dynamic: 2
+    output_class_static: 3
+
+loss:
+  core_method: vanilla_seg_loss
+  args:
+    target: *target
+    d_weights: 15.0
+    s_weights: 2.0
+    l_weights: 4.0
+    d_coe: 2.0
+    s_coe: 1.0
+
+optimizer:
+  core_method: Adam
+  lr: 2e-3
+  args:
+    eps: 1e-10
+    weight_decay: 1e-2
+
+lr_scheduler:
+  core_method: multistep
+  gamma: 0.1
+  step_size: [15, 25]

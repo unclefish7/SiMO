@@ -33,6 +33,7 @@ def train_parser():
 def main():
     opt = train_parser()
     hypes = yaml_utils.load_yaml(opt.hypes_yaml, opt)
+    is_seg_task = 'seg' in hypes['loss']['core_method'].lower()
 
     print('Dataset Building')
     opencood_train_dataset = build_dataset(hypes, visualize=False, train=True)
@@ -114,7 +115,10 @@ def main():
 
         pbar2 = tqdm.tqdm(total=len(train_loader), leave=True)
         for i, batch_data in enumerate(train_loader):
-            if batch_data is None or batch_data['ego']['object_bbx_mask'].sum()==0:
+            if batch_data is None:
+                continue
+            # Segmentation tasks may not carry detection masks with positives.
+            if (not is_seg_task) and ('object_bbx_mask' in batch_data['ego']) and batch_data['ego']['object_bbx_mask'].sum() == 0:
                 continue
             model.zero_grad()
             optimizer.zero_grad()
@@ -183,7 +187,7 @@ def main():
 
     print('Training Finished, checkpoints saved to %s' % saved_path)
 
-    run_test = True
+    run_test = not is_seg_task
     if run_test:
         fusion_method = opt.fusion_method
         cmd = f"python opencood/tools/inference.py --model_dir {saved_path} --fusion_method {fusion_method}"

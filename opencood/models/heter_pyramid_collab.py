@@ -12,6 +12,7 @@ from opencood.models.sub_modules.base_bev_backbone_resnet import ResNetBEVBackbo
 from opencood.models.sub_modules.feature_alignnet import AlignNet
 from opencood.models.sub_modules.downsample_conv import DownsampleConv
 from opencood.models.sub_modules.naive_compress import NaiveCompressor
+from opencood.models.sub_modules.bev_seg_head import BevSegHead
 from opencood.models.fuse_modules.pyramid_fuse import PyramidFusion
 from opencood.utils.transformation_utils import normalize_pairwise_tfm
 from opencood.utils.model_utils import check_trainable_module, fix_bn, unfix_bn
@@ -99,12 +100,22 @@ class HeterPyramidCollab(nn.Module):
         """
         Shared Heads
         """
-        self.cls_head = nn.Conv2d(args['in_head'], args['anchor_number'],
-                                  kernel_size=1)
-        self.reg_head = nn.Conv2d(args['in_head'], 7 * args['anchor_number'],
-                                  kernel_size=1)
-        self.dir_head = nn.Conv2d(args['in_head'], args['dir_args']['num_bins'] * args['anchor_number'],
-                                  kernel_size=1) # BIN_NUM = 2
+        self.head_method = args.get('head_method', 'point_pillar_pyramid_object_detection_head')
+        if self.head_method == 'seg_head':
+            self.seg_head = BevSegHead(
+                args['target'],
+                args['seg_head_dim'],
+                args.get('output_class_dynamic', 2),
+                args.get('output_class_static', 3),
+            )
+        else:
+            self.cls_head = nn.Conv2d(args['in_head'], args['anchor_number'], kernel_size=1)
+            self.reg_head = nn.Conv2d(args['in_head'], 7 * args['anchor_number'], kernel_size=1)
+            self.dir_head = nn.Conv2d(
+                args['in_head'],
+                args['dir_args']['num_bins'] * args['anchor_number'],
+                kernel_size=1,
+            )  # BIN_NUM = 2
         
         # compressor will be only trainable
         self.compress = False
@@ -195,13 +206,16 @@ class HeterPyramidCollab(nn.Module):
         if self.shrink_flag:
             fused_feature = self.shrink_conv(fused_feature)
 
-        cls_preds = self.cls_head(fused_feature)
-        reg_preds = self.reg_head(fused_feature)
-        dir_preds = self.dir_head(fused_feature)
+        if self.head_method == 'seg_head':
+            output_dict.update(self.seg_head(fused_feature))
+        else:
+            cls_preds = self.cls_head(fused_feature)
+            reg_preds = self.reg_head(fused_feature)
+            dir_preds = self.dir_head(fused_feature)
 
-        output_dict.update({'cls_preds': cls_preds,
-                            'reg_preds': reg_preds,
-                            'dir_preds': dir_preds})
+            output_dict.update({'cls_preds': cls_preds,
+                                'reg_preds': reg_preds,
+                                'dir_preds': dir_preds})
         
         output_dict.update({'occ_single_list': 
                             occ_outputs})

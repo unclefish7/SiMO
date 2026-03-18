@@ -1,0 +1,154 @@
+name: simo_opv2v_seg_camera_depthgt_pyramid
+root_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/train"
+validate_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/validate"
+test_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/test"
+
+yaml_parser: "load_general_params"
+
+train_params:
+  batch_size: &batch_size 1
+  epoches: &epoches 50
+  eval_freq: 1
+  save_freq: 2
+  max_cav: &max_cav 2
+
+comm_range: 70
+input_source: ['camera', 'depth']
+label_type: 'camera'
+cav_lidar_range: &cav_lidar [-51.2, -51.2, -2, 51.2, 51.2, 2]
+
+add_data_extension: ['bev_dynamic.png', 'bev_static.png', 'bev_lane.png', 'bev_visibility.png', 'bev_visibility_corp.png', 'depth0.png', 'depth1.png', 'depth2.png', 'depth3.png', 'depth4.png']
+
+heter:
+  assignment_path: "opencood/logs/heter_modality_assign/airco2.json"
+  ego_modality: &ego_modality "m2"
+  mapping_dict:
+    m1: m2
+    m2: m2
+    m3: m2
+    m4: m2
+  modality_setting:
+    m2:
+      sensor_type: &sensor_type_m2 'camera'
+      core_method: &core_method_m2 "lift_splat_shoot"
+
+      grid_conf: &grid_conf_m2
+        xbound: [-51.2, 51.2, 0.4]
+        ybound: [-51.2, 51.2, 0.4]
+        zbound: [-10, 10, 20.0]
+        ddiscr: [25, 125, 100]
+        mode: 'UD'
+      data_aug_conf: &data_aug_conf_m2
+        resize_lim: [0.65, 0.7]
+        final_dim: [384, 512]
+        rot_lim: [-3.6, 3.6]
+        H: 600
+        W: 800
+        rand_flip: False
+        bot_pct_lim: [0.0, 0.05]
+        cams: ['camera0', 'camera1', 'camera2', 'camera3', 'camera4']
+        Ncams: 5
+
+fusion:
+  core_method: 'intermediateheter'
+  dataset: 'opv2v'
+  args:
+    proj_first: false
+    grid_conf: None
+    data_aug_conf: None
+
+preprocess:
+  core_method: 'SpVoxelPreprocessor'
+  args:
+    voxel_size: [0.4, 0.4, 4]
+    max_points_per_voxel: 1
+    max_voxel_train: 1
+    max_voxel_test: 1
+  cav_lidar_range: *cav_lidar
+
+postprocess:
+  core_method: 'CameraBevPostprocessor'
+  gt_range: *cav_lidar
+  anchor_args:
+    cav_lidar_range: *cav_lidar
+  order: 'hwl'
+  max_num: 100
+  nms_thresh: 0.15
+
+model:
+  core_method: heter_pyramid_collab
+  args:
+    lidar_range: *cav_lidar
+    supervise_single: false
+
+    m2:
+      core_method: *core_method_m2
+      sensor_type: *sensor_type_m2
+
+      encoder_args:
+        anchor_number: &anchor_num 2
+        grid_conf: *grid_conf_m2
+        data_aug_conf: *data_aug_conf_m2
+        img_downsample: 8
+        img_features: &img_feature 128
+        use_depth_gt: true
+        depth_supervision: false
+        camera_encoder: EfficientNet
+
+      camera_mask_args:
+        cav_lidar_range: *cav_lidar
+        grid_conf: *grid_conf_m2
+
+      backbone_args:
+        layer_nums: [3]
+        layer_strides: [2]
+        num_filters: [64]
+        inplanes: 128
+
+      aligner_args:
+        core_method: identity
+
+    fusion_backbone:
+      resnext: true
+      layer_nums: [3, 5, 8]
+      layer_strides: [1, 2, 2]
+      num_filters: [64, 128, 256]
+      upsample_strides: [1, 2, 4]
+      num_upsample_filter: [128, 128, 128]
+
+    shrink_header:
+      kernal_size: [3]
+      stride: [1]
+      padding: [1]
+      dim: [256]
+      input_dim: 384
+
+    head_method: 'seg_head'
+    target: &target both
+    seg_head_dim: 256
+    output_class_dynamic: 2
+    output_class_static: 3
+
+loss:
+  core_method: vanilla_seg_depth_loss
+  args:
+    target: *target
+    d_weights: 15.0
+    s_weights: 2.0
+    l_weights: 4.0
+    d_coe: 2.0
+    s_coe: 1.0
+    depth:
+      weight: 0.0
+
+optimizer:
+  core_method: Adam
+  lr: 2e-3
+  args:
+    eps: 1e-10
+    weight_decay: 1e-2
+
+lr_scheduler:
+  core_method: multistep
+  gamma: 0.1
+  step_size: [15, 25]

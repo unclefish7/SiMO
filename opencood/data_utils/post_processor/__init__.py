@@ -7,6 +7,7 @@ from opencood.data_utils.post_processor.bev_postprocessor import BevPostprocesso
 from opencood.data_utils.post_processor.ciassd_postprocessor import CiassdPostprocessor
 from opencood.data_utils.post_processor.fpvrcnn_postprocessor import FpvrcnnPostprocessor
 from opencood.data_utils.post_processor.uncertainty_voxel_postprocessor import UncertaintyVoxelPostprocessor
+from opencood.data_utils.post_processor.camera_bev_postprocessor import CameraBevPostprocessor
 
 __all__ = {
     'VoxelPostprocessor': VoxelPostprocessor,
@@ -14,6 +15,7 @@ __all__ = {
     'CiassdPostprocessor': CiassdPostprocessor,
     'FpvrcnnPostprocessor': FpvrcnnPostprocessor,
     'UncertaintyVoxelPostprocessor': UncertaintyVoxelPostprocessor,
+    'CameraBevPostprocessor': CameraBevPostprocessor,
 }
 
 

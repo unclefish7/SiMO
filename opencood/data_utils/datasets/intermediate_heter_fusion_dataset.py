@@ -56,7 +56,10 @@ def getIntermediateheterFusionDataset(cls):
                                          else params['fusion']['args']['proj_first']
 
             self.anchor_box = self.post_processor.generate_anchor_box()
-            self.anchor_box_torch = torch.from_numpy(self.anchor_box)
+            if self.anchor_box is not None:
+                self.anchor_box_torch = torch.from_numpy(self.anchor_box)
+            else:
+                self.anchor_box_torch = None
 
             self.heterogeneous = True
             self.modality_assignment = None if ('assignment_path' not in params['heter'] or params['heter']['assignment_path'] is None) \
@@ -189,8 +192,18 @@ def getIntermediateheterFusionDataset(cls):
             object_bbx_center, object_bbx_mask, object_ids = self.generate_object_center(
                 [selected_cav_base], selected_cav_base['params']['lidar_pose']
             )
+
+            dynamic_bev = selected_cav_base.get('bev_dynamic.png', None)
+            road_bev = selected_cav_base.get('bev_static.png', None)
+            lane_bev = selected_cav_base.get('bev_lane.png', None)
+
             label_dict = self.post_processor.generate_label(
-                gt_box_center=object_bbx_center, anchors=self.anchor_box, mask=object_bbx_mask
+                gt_box_center=object_bbx_center,
+                anchors=self.anchor_box,
+                mask=object_bbx_mask,
+                dynamic_bev=dynamic_bev,
+                road_bev=road_bev,
+                lane_bev=lane_bev,
             )
             selected_cav_processed.update({
                                 "single_label_dict": label_dict,
@@ -461,13 +474,13 @@ def getIntermediateheterFusionDataset(cls):
                         eval(f"input_list_{modality_name}_proj").append(selected_cav_processed[f"processed_features_{modality_name}_proj"])
                         
                 
-                if self.supervise_single or self.heterogeneous:
+                if self.supervise_single:
                     single_label_list.append(selected_cav_processed['single_label_dict'])
                     single_object_bbx_center_list.append(selected_cav_processed['single_object_bbx_center'])
                     single_object_bbx_mask_list.append(selected_cav_processed['single_object_bbx_mask'])
 
             # generate single view GT label
-            if self.supervise_single or self.heterogeneous:
+            if self.supervise_single:
                 single_label_dicts = self.post_processor.collate_batch(single_label_list)
                 single_object_bbx_center = torch.from_numpy(np.array(single_object_bbx_center_list))
                 single_object_bbx_mask = torch.from_numpy(np.array(single_object_bbx_mask_list))
@@ -545,12 +558,22 @@ def getIntermediateheterFusionDataset(cls):
 
             processed_data_dict['ego'].update({'agent_modality_list': agent_modality_list})
 
+            if getattr(self, 'visible', False):
+                dynamic_bev = ego_cav_base.get('bev_visibility_corp.png', None)
+            else:
+                dynamic_bev = ego_cav_base.get('bev_dynamic.png', None)
+            road_bev = ego_cav_base.get('bev_static.png', None)
+            lane_bev = ego_cav_base.get('bev_lane.png', None)
+
             # generate targets label
             label_dict = \
                 self.post_processor.generate_label(
                     gt_box_center=object_bbx_center,
                     anchors=self.anchor_box,
-                    mask=mask)
+                    mask=mask,
+                    dynamic_bev=dynamic_bev,
+                    road_bev=road_bev,
+                    lane_bev=lane_bev)
 
             processed_data_dict['ego'].update(
                 {'object_bbx_center': object_bbx_center,
@@ -608,7 +631,7 @@ def getIntermediateheterFusionDataset(cls):
             teacher_processed_lidar_list = []
             
             ### 2022.10.10 single gt ####
-            if self.supervise_single or self.heterogeneous:
+            if self.supervise_single:
                 pos_equal_one_single = []
                 neg_equal_one_single = []
                 targets_single = []
@@ -644,7 +667,7 @@ def getIntermediateheterFusionDataset(cls):
                             eval(f"inputs_list_{modality_name}_proj").append(ego_dict[f"input_{modality_name}_proj"])
 
                 ### 2022.10.10 single gt ####
-                if self.supervise_single or self.heterogeneous:
+                if self.supervise_single:
                     pos_equal_one_single.append(ego_dict['single_label_dict_torch']['pos_equal_one'])
                     neg_equal_one_single.append(ego_dict['single_label_dict_torch']['neg_equal_one'])
                     targets_single.append(ego_dict['single_label_dict_torch']['targets'])
@@ -719,7 +742,7 @@ def getIntermediateheterFusionDataset(cls):
                         processed_lidar_torch_proj_dict = eval(f"self.pre_processor_{modality_name}").collate_batch(merged_feature_proj_dict)
                         output_dict['ego'].update({f'inputs_{modality_name}_proj': processed_lidar_torch_proj_dict})
 
-            if self.supervise_single  or self.heterogeneous:
+            if self.supervise_single:
                 output_dict['ego'].update({
                     "label_dict_single":{
                             "pos_equal_one": torch.cat(pos_equal_one_single, dim=0),
