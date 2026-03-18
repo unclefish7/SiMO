@@ -1,4 +1,4 @@
-name: HeterBaseline_opv2v_camera_pyramid
+name: airco_HeterBaseline_opv2v_camera_pyramid
 root_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/train"
 validate_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/validate"
 test_dir: "dataset/mydataset_OPV2V_DEPTH_0to256_MultiWeather/test"
@@ -7,8 +7,8 @@ yaml_parser: "load_general_params"
 train_params:
   batch_size: &batch_size 1
   epoches: 30
-  eval_freq: 2
-  save_freq: 2
+  eval_freq: 1
+  save_freq: 5
   max_cav: 5
 
 comm_range: 70
@@ -110,7 +110,7 @@ model:
         data_aug_conf: *data_aug_conf_m2
         img_downsample: 8
         img_features: &img_feature 128
-        use_depth_gt: false
+        use_depth_gt: true
         depth_supervision: false
         camera_encoder: EfficientNet
 

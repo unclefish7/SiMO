@@ -202,7 +202,14 @@ class LAMMA3(nn.Module):
                         rearrange(lidar_fused, 'b l d h w -> (b l) d h w'))             # (b l) c h w
         
         return fused_feat, cam_fused, lidar_fused    
-    
+
+
+# LAMMA and LAMMA2 are earlier versions that share the same interface as LAMMA3.
+# They are aliased here so that imports do not fail when the model file references them.
+LAMMA = LAMMA3
+LAMMA2 = LAMMA3
+
+
 # if __name__ == '__main__':
 #     test_1 = torch.randn(1, 2, 64, 20, 20)
 #     test_2 = torch.randn(1, 2, 64, 20, 20)

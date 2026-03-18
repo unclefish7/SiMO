@@ -17,20 +17,20 @@ label_type: 'lidar'
 # cav_lidar_range: &cav_lidar [-102.4, -102.4, -3, 102.4, 102.4, 1]
 cav_lidar_range: &cav_lidar [-51.2, -51.2, -2, 51.2, 51.2, 2]
 
-add_data_extension: ['bev_visibility.png']
+add_data_extension: ['bev_visibility.png', 'depth0.png', 'depth1.png', 'depth2.png', 'depth3.png', 'depth4.png']
 
 heter:
   modality_setting:
     m1:
       sensor_type: &sensor_type_m1 'lidar'
       core_method: &core_method_m1 "point_pillar"
-      model_dir: &model_dir_m1 "opencood/logs/Det_PointPillar_Pyramid_Airco_lidar_2026_01_26_08_55_30/"
+      model_dir: &model_dir_m1 "opencood/logs/airco_HeterBaseline_opv2v_lidar_pyramid_2026_03_12_23_59_44/"
       freeze: &freeze_m1 true
 
     m2:
       sensor_type: &sensor_type_m2 'camera'
       core_method: &core_method_m2 "lift_splat_shoot"
-      model_dir: &model_dir_m2  "opencood/logs/Det_LSS_Pyramid_Airco_camera_UD_newds_2026_02_03_01_24_27/"
+      model_dir: &model_dir_m2  "opencood/logs/airco_HeterBaseline_opv2v_camera_pyramid_2026_03_15_10_22_31/"
       freeze: &freeze_m2 true
 
 
@@ -114,7 +114,7 @@ model:
       core_method: *core_method_m1
       sensor_type: *sensor_type_m1
       model_dir: *model_dir_m1
-      # freeze: *freeze_m1
+      freeze: *freeze_m1
 
       encoder_args:
         freeze: true
@@ -142,7 +142,7 @@ model:
       core_method: *core_method_m2
       sensor_type: *sensor_type_m2
       model_dir: *model_dir_m2
-      # freeze: *freeze_m2
+      freeze: *freeze_m2
 
       encoder_args:
         freeze: true
@@ -151,8 +151,8 @@ model:
         data_aug_conf: *data_aug_conf
         img_downsample: 8
         img_features: &img_feature 128
-        use_depth_gt: false
-        depth_supervision: true
+        use_depth_gt: true
+        depth_supervision: false
         camera_encoder: EfficientNet
 
       camera_mask_args:

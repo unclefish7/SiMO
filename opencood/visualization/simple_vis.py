@@ -163,11 +163,13 @@ def visualize(infer_result,
                 cav_box_np = infer_result.get("cav_box_np", None)
                 
                 # transform cav_box_np to the same coordinate system as the pcd
-                if transformation_matrix_clean is not None:
+                if cav_box_np is not None and transformation_matrix_clean is not None:
                     cav_box_np = np.dot(cav_box_np, transformation_matrix_clean[:3,:3].T) + transformation_matrix_clean[:3,3]
-                
-                cav_box_np[:, :4, :2] = rotate_2d(cav_box_np[:, :4, :2], angle)
-                if agent_modality_list is not None:
+
+                if cav_box_np is not None:
+                    cav_box_np[:, :4, :2] = rotate_2d(cav_box_np[:, :4, :2], angle)
+
+                if agent_modality_list is not None and cav_box_np is not None:
                     cav_box_np = copy.deepcopy(cav_box_np)
                     for i, modality_name in enumerate(agent_modality_list):
                         # if modality_name == "m1":
@@ -216,7 +218,7 @@ def visualize(infer_result,
                 # heterogeneous
                 agent_modality_list = infer_result.get("agent_modality_list", None)
                 cav_box_np = infer_result.get("cav_box_np", None)
-                if agent_modality_list is not None:
+                if agent_modality_list is not None and cav_box_np is not None:
                     cav_box_np = copy.deepcopy(cav_box_np)
                     for i, modality_name in enumerate(agent_modality_list):
                         if modality_name == "m1":
